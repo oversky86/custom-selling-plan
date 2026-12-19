@@ -19,6 +19,7 @@ export default function Index() {
   const groupsFetcher = useFetcher();
   const productsFetcher = useFetcher();
   const actionFetcher = useFetcher();
+  const sharingFetcher = useFetcher<{ success?: boolean; error?: string }>();
 
   const [depositPct, setDepositPct] = useState("20");
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
@@ -138,6 +139,28 @@ export default function Index() {
 
   return (
     <s-page heading="Selling Plan Manager">
+      <s-section heading="Artwork sharing">
+        <s-stack direction="block" gap="base">
+          <s-paragraph>
+            Give customers $10 off each eligible portrait they agree to share.
+            Applies to USD orders with full payment or a deposit.
+          </s-paragraph>
+          <s-button
+            type="button"
+            disabled={sharingFetcher.state !== "idle" || !!sharingFetcher.data?.success}
+            onClick={() => sharingFetcher.submit(
+              { action: "enableArtworkSharing" },
+              { method: "POST", action: "/api/selling-plans", encType: "application/json" }
+            )}
+          >
+            Enable $10 sharing discount
+          </s-button>
+          <div role="status">
+            {sharingFetcher.data?.success ? "Artwork sharing discount is active." : sharingFetcher.data?.error}
+          </div>
+        </s-stack>
+      </s-section>
+
       {/* Create New Plan */}
       <s-section heading="Create Deposit Plan">
         <s-paragraph>

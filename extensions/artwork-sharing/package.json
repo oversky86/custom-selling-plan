@@ -1,0 +1,9 @@
+{
+  "name": "artwork-sharing",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@shopify/shopify_function": "~2.0.0"
+  }
+}

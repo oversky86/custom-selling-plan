@@ -19,6 +19,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   try {
     switch (op) {
+      case "enableArtworkSharing":
+        return await enableArtworkSharing(admin);
       case "create":
         return await handleCreate(admin, body);
       case "delete":
@@ -280,4 +282,60 @@ async function handleQueryProducts(admin: any) {
   const products = data.data?.products?.edges?.map((e: any) => e.node) ?? [];
 
   return jsonResponse({ success: true, products });
+}
+
+async function enableArtworkSharing(admin: any) {
+  const title = "ViewBrush artwork sharing";
+  const lookup = await admin.graphql(
+    `#graphql
+    query ArtworkSharingDiscount($query: String!) {
+      discountNodes(first: 10, query: $query) {
+        nodes {
+          discount {
+            ... on DiscountAutomaticApp { title status }
+          }
+        }
+      }
+    }`,
+    { variables: { query: 'title:"' + title + '"' } }
+  );
+  const existing = await lookup.json();
+  const nodes = existing.data?.discountNodes?.nodes;
+  if (!nodes) return jsonResponse({ error: "Could not check existing discounts." }, { status: 502 });
+  const match = nodes.find((node: { discount: { title?: string } }) => node.discount.title === title);
+  if (match) {
+    return match.discount.status === "ACTIVE"
+      ? jsonResponse({ success: true })
+      : jsonResponse({ error: "This offer already exists. Check its schedule in Shopify Discounts." });
+  }
+
+  const response = await admin.graphql(
+    `#graphql
+    mutation EnableArtworkSharing($input: DiscountAutomaticAppInput!) {
+      discountAutomaticAppCreate(automaticAppDiscount: $input) {
+        automaticAppDiscount { discountId }
+        userErrors { message }
+      }
+    }`,
+    {
+      variables: {
+        input: {
+          title,
+          functionHandle: "artwork-sharing",
+          discountClasses: ["PRODUCT"],
+          startsAt: new Date().toISOString(),
+          combinesWith: { orderDiscounts: true, shippingDiscounts: true },
+        },
+      },
+    }
+  );
+  const data = await response.json();
+  const result = data.data?.discountAutomaticAppCreate;
+  if (!result?.automaticAppDiscount?.discountId) {
+    return jsonResponse({
+      error: result?.userErrors?.map((error: { message: string }) => error.message).join(", ")
+        || "Could not activate the artwork sharing discount.",
+    }, { status: 422 });
+  }
+  return jsonResponse({ success: true });
 }
