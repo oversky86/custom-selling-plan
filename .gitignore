@@ -13,3 +13,7 @@ app/.DS_Store
 app/.shopify-sessions.json
 .shopify
 .vercel
+
+# Function build artifacts
+extensions/*/dist/
+extensions/*/generated/

@@ -174,9 +174,8 @@ export default function Index() {
             onChange={(e: any) => setPlanName(e.target.value)}
           />
 
-          <s-text-field
+          <s-number-field
             label="Deposit Percentage (%)"
-            type="number"
             value={depositPct}
             onChange={(e: any) => setDepositPct(e.target.value)}
           />
@@ -196,7 +195,7 @@ export default function Index() {
                     borderRadius="base"
                     background={isSelected ? "subdued" : undefined}
                   >
-                    <s-stack direction="inline" gap="base" blockAlign="center">
+                    <s-stack direction="inline" gap="base" alignItems="center">
                       <input
                         type="checkbox"
                         checked={isSelected}
@@ -287,7 +286,7 @@ export default function Index() {
                 borderRadius="base"
               >
                 <s-stack direction="block" gap="small">
-                  <s-stack direction="inline" gap="base" blockAlign="center">
+                  <s-stack direction="inline" gap="base" alignItems="center">
                     <s-heading>{group.name}</s-heading>
                     <span style={{ color: "#666" }}>({group.merchantCode})</span>
                   </s-stack>
