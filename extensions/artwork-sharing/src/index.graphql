@@ -1,0 +1,13 @@
+query CartLinesDiscountsGenerateRunInput {
+  cart {
+    cost { subtotalAmount { currencyCode } }
+    lines {
+      id
+      sharing: attribute(key: "_artwork_sharing") { value }
+      artwork: attribute(key: "_painting_url") { value }
+      merchandise {
+        ... on ProductVariant { product { handle } }
+      }
+    }
+  }
+}

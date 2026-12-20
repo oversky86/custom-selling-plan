@@ -1,0 +1,20 @@
+api_version = "2026-04"
+
+[[extensions]]
+name = "Artwork sharing"
+handle = "artwork-sharing"
+type = "function"
+description = "Save $10 per custom portrait with permission to feature the finished artwork."
+
+  [[extensions.targeting]]
+  target = "cart.lines.discounts.generate.run"
+  input_query = "src/index.graphql"
+  export = "cart-lines-discounts-generate-run"
+
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"
+
+  [extensions.ui.paths]
+  create = "/"
+  details = "/"
