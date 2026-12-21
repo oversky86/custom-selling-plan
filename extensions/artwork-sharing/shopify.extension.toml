@@ -3,6 +3,7 @@ api_version = "2026-04"
 [[extensions]]
 name = "Artwork sharing"
 handle = "artwork-sharing"
+uid = "3cf537a4-0bca-1802-a5a9-6920cd84c96a6424c6c8"
 type = "function"
 description = "Save $10 per custom portrait with permission to feature the finished artwork."
 
