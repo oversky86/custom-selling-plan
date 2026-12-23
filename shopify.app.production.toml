@@ -31,3 +31,7 @@ api_version = "2026-07"
   [[webhooks.subscriptions]]
   topics = [ "orders/fulfilled" ]
   uri = "/webhooks/orders/fulfilled"
+
+  [[webhooks.subscriptions]]
+  topics = [ "products/update" ]
+  uri = "/webhooks/products/update"
