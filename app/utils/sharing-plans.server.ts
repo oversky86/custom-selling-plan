@@ -56,15 +56,18 @@ export async function syncSharingVariant(admin: Admin, variantId: string, apply 
 /** Rename deposit plans while explicitly retaining their recorded pricing policy. */
 export async function renameSharingDeposit(admin: Admin, variantId: string) {
   if (!/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(variantId)) throw new Error('Invalid variant ID');
-  const data = await query(admin, `query SharingName($id:ID!){currentAppInstallation{app{id}} productVariant(id:$id){product{handle} metafield(namespace:"viewbrush",key:"sharing_plans"){value}}}`, {id:variantId});
+  const data = await query(admin, `query SharingName($id:ID!){currentAppInstallation{app{id}} productVariant(id:$id){price product{handle} metafield(namespace:"viewbrush",key:"sharing_plans"){value}}}`, {id:variantId});
   const variant = data.productVariant;
   if (!variant || !['custom-oil-portrait','custom-oil-painting'].includes(variant.product.handle)) throw new Error('Not a portrait variant');
   const recorded = JSON.parse(variant.metafield?.value || '{}');
   if (recorded.appId !== data.currentAppInstallation.app.id || !recorded.groupId || !/^\d+$/.test(String(recorded.deposit))) throw new Error('Missing owned sharing plan mapping');
+  if (recorded.baseCents !== Math.round(Number(variant.price) * 100) || recorded.depositCents !== recorded.baseCents - 1000) throw new Error('Recorded sharing price is stale');
   if (!Number.isSafeInteger(recorded.depositCents) || recorded.depositCents < 0) throw new Error('Missing recorded deposit price');
-  const result = await query(admin, `mutation RenameSharing($id:ID!,$input:SellingPlanGroupInput!){sellingPlanGroupUpdate(id:$id,input:$input){sellingPlanGroup{id sellingPlans(first:10){nodes{id name}}} userErrors{message}}}`, {id:recorded.groupId,input:{sellingPlansToUpdate:[{...policy(recorded.depositCents,40),id:`gid://shopify/SellingPlan/${recorded.deposit}`}]}});
+  const result = await query(admin, `mutation RenameSharing($id:ID!,$input:SellingPlanGroupInput!){sellingPlanGroupUpdate(id:$id,input:$input){sellingPlanGroup{id sellingPlans(first:10){nodes{id name pricingPolicies{... on SellingPlanFixedPricingPolicy{adjustmentType adjustmentValue{... on MoneyV2{amount}}}}}}} userErrors{message}}}`, {id:recorded.groupId,input:{sellingPlansToUpdate:[{id:`gid://shopify/SellingPlan/${recorded.deposit}`,name:'40% deposit · $10 sharing discount',pricingPolicies:policy(recorded.depositCents,40).pricingPolicies}]}});
   check(result.sellingPlanGroupUpdate);
   const saved = result.sellingPlanGroupUpdate.sellingPlanGroup.sellingPlans.nodes.find((p:{id:string})=>p.id===`gid://shopify/SellingPlan/${recorded.deposit}`);
   if (saved?.name !== '40% deposit · $10 sharing discount') throw new Error('Plan name was not saved');
+  const pricing = saved.pricingPolicies;
+  if (pricing?.length !== 1 || pricing[0].adjustmentType !== 'PRICE' || Math.round(Number(pricing[0].adjustmentValue.amount)*100) !== recorded.depositCents) throw new Error('Saved plan price differs from recorded sharing price');
   return {variantId, name:saved.name};
 }
