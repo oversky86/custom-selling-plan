@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {renameSharingDeposit,syncSharingVariant} from '../app/utils/sharing-plans.server.ts';
+const gid='gid://shopify/SellingPlan/42',group='gid://shopify/SellingPlanGroup/10',app='gid://shopify/App/1';
+const calls=[];
+const admin={async graphql(q,o){calls.push(o.variables);return {async json(){return {data:q.includes('query SharingName')?{currentAppInstallation:{app:{id:app}},productVariant:{product:{handle:'custom-oil-portrait'},metafield:{value:JSON.stringify({appId:app,groupId:group,deposit:'42'})}}}:{sellingPlanGroupUpdate:{userErrors:[],sellingPlanGroup:{sellingPlans:{nodes:[{id:gid,name:'40% deposit · $10 sharing discount'}]}}}}};}};}};
+await renameSharingDeposit(admin,'gid://shopify/ProductVariant/1');
+assert.deepEqual(calls[1],{id:group,input:{sellingPlansToUpdate:[{id:gid,name:'40% deposit · $10 sharing discount'}]}});
+await assert.rejects(()=>renameSharingDeposit(admin,'bad'));
+for(const oldName of ['Pay 40% (sharing $10)','40% deposit · $10 sharing discount']){
+ const responses=[{shop:{currencyCode:'USD'},currentAppInstallation:{app:{id:app}},productVariant:{id:'gid://shopify/ProductVariant/1',price:'259.99',product:{handle:'custom-oil-portrait'},metafield:{value:JSON.stringify({appId:app,groupId:group})},sellingPlanGroups:{nodes:[{id:group,name:'ViewBrush sharing v1 / 1',sellingPlans:{nodes:[{id:'gid://shopify/SellingPlan/41',name:'Pay in full (5% off + sharing $10)'},{id:gid,name:oldName}]}}]}}},{sellingPlanGroupUpdate:{userErrors:[],sellingPlanGroup:{id:group,sellingPlans:{nodes:[{id:'gid://shopify/SellingPlan/41',name:'Pay in full (5% off + sharing $10)'},{id:gid,name:'40% deposit · $10 sharing discount'}]}}}},{metafieldsSet:{userErrors:[]}}];
+ const mocked={async graphql(){return {async json(){return {data:responses.shift()};}};}};
+ const result=await syncSharingVariant(mocked,'gid://shopify/ProductVariant/1',true);assert.equal(result.deposit,'42');assert.equal(result.depositCents,24999);
+}
+console.log('PASS: rename-only mutation changes no policies; old/new plan names retain IDs and prices.');

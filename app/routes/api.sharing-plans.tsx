@@ -1,6 +1,6 @@
 import type {ActionFunctionArgs} from 'react-router';
 import {authenticate} from '../shopify.server';
-import {syncSharingVariant} from '../utils/sharing-plans.server';
+import {syncSharingVariant,renameSharingDeposit} from '../utils/sharing-plans.server';
 export const action = async ({request}:ActionFunctionArgs) => {
  const {admin}=await authenticate.admin(request);
  const body=await request.json();
@@ -10,6 +10,7 @@ export const action = async ({request}:ActionFunctionArgs) => {
    const result:any=await response.json();if(result.errors)throw new Error(result.errors.map((e:{message:string})=>e.message).join('; '));
    return Response.json(result.data);
   }
+  if(body.action==='renameDeposit') return Response.json(await renameSharingDeposit(admin,body.variantId));
   if(body.action!=='sync')return Response.json({error:'Unknown action'},{status:400});
   return Response.json(await syncSharingVariant(admin,body.variantId,body.apply===true));
  } catch(error) {return Response.json({error:error instanceof Error?error.message:'Could not sync sharing plans'},{status:422});}

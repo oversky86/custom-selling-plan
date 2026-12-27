@@ -16,7 +16,7 @@ function check(result: { userErrors?: Array<{message:string}> }) {
   if (result.userErrors?.length) throw new Error(result.userErrors.map(e => e.message).join('; '));
 }
 function policy(total: number, percentage: number) {
-  return { name: percentage === 100 ? 'Pay in full (5% off + sharing $10)' : 'Pay 40% (sharing $10)', options: [percentage === 100 ? 'full-sharing' : 'deposit-sharing'], category: 'PRE_ORDER', billingPolicy: {fixed: {checkoutCharge: {type: 'PERCENTAGE', value: {percentage}}, remainingBalanceChargeTrigger: percentage === 100 ? 'NO_REMAINING_BALANCE' : 'ON_FULFILLMENT'}}, deliveryPolicy: {fixed: {fulfillmentTrigger: 'ASAP'}}, inventoryPolicy: {reserve: 'ON_SALE'}, pricingPolicies: [{fixed: {adjustmentType: 'PRICE', adjustmentValue: {fixedValue: (total / 100).toFixed(2)}}}] };
+  return { name: percentage === 100 ? 'Pay in full (5% off + sharing $10)' : '40% deposit · $10 sharing discount', options: [percentage === 100 ? 'full-sharing' : 'deposit-sharing'], category: 'PRE_ORDER', billingPolicy: {fixed: {checkoutCharge: {type: 'PERCENTAGE', value: {percentage}}, remainingBalanceChargeTrigger: percentage === 100 ? 'NO_REMAINING_BALANCE' : 'ON_FULFILLMENT'}}, deliveryPolicy: {fixed: {fulfillmentTrigger: 'ASAP'}}, inventoryPolicy: {reserve: 'ON_SALE'}, pricingPolicies: [{fixed: {adjustmentType: 'PRICE', adjustmentValue: {fixedValue: (total / 100).toFixed(2)}}}] };
 }
 /** One bounded request per variant; callers paginate and sync sequentially. */
 export async function syncSharingVariant(admin: Admin, variantId: string, apply = false) {
@@ -40,7 +40,7 @@ export async function syncSharingVariant(admin: Admin, variantId: string, apply 
   if (!apply) return {variantId, prices, groupId:existing?.id || null, action:existing?'update':'create'};
   let group;
   if (existing) {
-    const mapped = plans.map(p => {const found=existing.sellingPlans.nodes.find((n:{name:string})=>n.name===p.name);if(!found)throw new Error('Incomplete sharing group'); return {...p,id:found.id};});
+    const mapped = plans.map(p => {const found=existing.sellingPlans.nodes.find((n:{name:string})=>n.name===p.name || (p.options[0]==='deposit-sharing' && n.name==='Pay 40% (sharing $10)'));if(!found)throw new Error('Incomplete sharing group'); return {...p,id:found.id};});
     const result=await query(admin, `mutation UpdateSharing($id:ID!,$input:SellingPlanGroupInput!){sellingPlanGroupUpdate(id:$id,input:$input){sellingPlanGroup{id sellingPlans(first:10){nodes{id name}}} userErrors{message}}}`,{id:existing.id,input:{sellingPlansToUpdate:mapped}});
     check(result.sellingPlanGroupUpdate);group=result.sellingPlanGroupUpdate.sellingPlanGroup;
   } else {
@@ -51,4 +51,19 @@ export async function syncSharingVariant(admin: Admin, variantId: string, apply 
   const value={version:1,appId:data.currentAppInstallation.app.id,currency:'USD',...prices,groupId:group.id,full:idFor(plans[0].name),deposit:idFor(plans[1].name)};
   const saved=await query(admin,`mutation SharingMap($metafields:[MetafieldsSetInput!]!){metafieldsSet(metafields:$metafields){userErrors{message}}}`,{metafields:[{ownerId:variantId,namespace:'viewbrush',key:'sharing_plans',type:'json',value:JSON.stringify(value)}]});
   check(saved.metafieldsSet);return {variantId,...value};
+}
+
+/** Rename existing sharing deposit plans without modifying any payment policies. */
+export async function renameSharingDeposit(admin: Admin, variantId: string) {
+  if (!/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(variantId)) throw new Error('Invalid variant ID');
+  const data = await query(admin, `query SharingName($id:ID!){currentAppInstallation{app{id}} productVariant(id:$id){product{handle} metafield(namespace:"viewbrush",key:"sharing_plans"){value}}}`, {id:variantId});
+  const variant = data.productVariant;
+  if (!variant || !['custom-oil-portrait','custom-oil-painting'].includes(variant.product.handle)) throw new Error('Not a portrait variant');
+  const recorded = JSON.parse(variant.metafield?.value || '{}');
+  if (recorded.appId !== data.currentAppInstallation.app.id || !recorded.groupId || !/^\d+$/.test(String(recorded.deposit))) throw new Error('Missing owned sharing plan mapping');
+  const result = await query(admin, `mutation RenameSharing($id:ID!,$input:SellingPlanGroupInput!){sellingPlanGroupUpdate(id:$id,input:$input){sellingPlanGroup{id sellingPlans(first:10){nodes{id name}}} userErrors{message}}}`, {id:recorded.groupId,input:{sellingPlansToUpdate:[{id:`gid://shopify/SellingPlan/${recorded.deposit}`,name:'40% deposit · $10 sharing discount'}]}});
+  check(result.sellingPlanGroupUpdate);
+  const saved = result.sellingPlanGroupUpdate.sellingPlanGroup.sellingPlans.nodes.find((p:{id:string})=>p.id===`gid://shopify/SellingPlan/${recorded.deposit}`);
+  if (saved?.name !== '40% deposit · $10 sharing discount') throw new Error('Plan name was not saved');
+  return {variantId, name:saved.name};
 }
