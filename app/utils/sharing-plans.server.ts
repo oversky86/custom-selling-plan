@@ -53,7 +53,7 @@ export async function syncSharingVariant(admin: Admin, variantId: string, apply 
   check(saved.metafieldsSet);return {variantId,...value};
 }
 
-/** Rename existing sharing deposit plans without modifying any payment policies. */
+/** Rename deposit plans while explicitly retaining their recorded pricing policy. */
 export async function renameSharingDeposit(admin: Admin, variantId: string) {
   if (!/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(variantId)) throw new Error('Invalid variant ID');
   const data = await query(admin, `query SharingName($id:ID!){currentAppInstallation{app{id}} productVariant(id:$id){product{handle} metafield(namespace:"viewbrush",key:"sharing_plans"){value}}}`, {id:variantId});
@@ -61,7 +61,8 @@ export async function renameSharingDeposit(admin: Admin, variantId: string) {
   if (!variant || !['custom-oil-portrait','custom-oil-painting'].includes(variant.product.handle)) throw new Error('Not a portrait variant');
   const recorded = JSON.parse(variant.metafield?.value || '{}');
   if (recorded.appId !== data.currentAppInstallation.app.id || !recorded.groupId || !/^\d+$/.test(String(recorded.deposit))) throw new Error('Missing owned sharing plan mapping');
-  const result = await query(admin, `mutation RenameSharing($id:ID!,$input:SellingPlanGroupInput!){sellingPlanGroupUpdate(id:$id,input:$input){sellingPlanGroup{id sellingPlans(first:10){nodes{id name}}} userErrors{message}}}`, {id:recorded.groupId,input:{sellingPlansToUpdate:[{id:`gid://shopify/SellingPlan/${recorded.deposit}`,name:'40% deposit · $10 sharing discount'}]}});
+  if (!Number.isSafeInteger(recorded.depositCents) || recorded.depositCents < 0) throw new Error('Missing recorded deposit price');
+  const result = await query(admin, `mutation RenameSharing($id:ID!,$input:SellingPlanGroupInput!){sellingPlanGroupUpdate(id:$id,input:$input){sellingPlanGroup{id sellingPlans(first:10){nodes{id name}}} userErrors{message}}}`, {id:recorded.groupId,input:{sellingPlansToUpdate:[{...policy(recorded.depositCents,40),id:`gid://shopify/SellingPlan/${recorded.deposit}`}]}});
   check(result.sellingPlanGroupUpdate);
   const saved = result.sellingPlanGroupUpdate.sellingPlanGroup.sellingPlans.nodes.find((p:{id:string})=>p.id===`gid://shopify/SellingPlan/${recorded.deposit}`);
   if (saved?.name !== '40% deposit · $10 sharing discount') throw new Error('Plan name was not saved');
