@@ -1,6 +1,14 @@
 # Artwork sharing release
 
-The sharing offer is a USD 10 product discount per eligible portrait unit, separate from the existing full-payment selling-plan price adjustment. It requires `_artwork_sharing=yes`, a nonempty `_painting_url`, USD currency, and product handle `custom-oil-painting` or `custom-oil-portrait`.
+The theme reads Shopify totals. It does not calculate the sharing discount itself. Finish-page and cart alternative prices come from a Storefront `cartCreate` quote.
+
+On the live portrait, a `16×16 in / Rolled Canvas / Subjects: 1` variant currently quotes as $247.00 for full payment without sharing, $237.00 for full payment with sharing, $259.99 total and $104.00 due today for deposit without sharing, and $249.99 total and $104.00 due today for deposit with sharing. The 5% discount applies to full payment only. The $10 sharing discount applies to full payment and deposit.
+
+Sharing checkout uses the variant metafield `viewbrush.sharing_plans` and the matching sharing selling plans. Full payment without sharing is added with no selling plan. Do not attach the leftover `Pay in full (5% off)` selling plan; that stacks a second 5%.
+
+The older Function notes below describe the custom-selling-plan artwork-sharing Function. Confirm the live store discount configuration before treating that Function as the source of the $10.
+
+The sharing offer is a USD 10 discount per eligible portrait unit. It requires `_artwork_sharing=yes`, a nonempty `_painting_url`, USD currency, and product handle `custom-oil-painting` or `custom-oil-portrait`.
 
 ## Checks
 
@@ -21,6 +29,6 @@ Deploy the Shopify app extensions for the correct app configuration separately. 
 
 Before promoting the theme, verify sharing yes/no with full payment and deposit, quantity two, mixed carts, non-USD, and editing consent back to no. Check the cart and native checkout totals against the displayed price, and the balance-collection flow against the actual outstanding order balance. Do not treat a local Function test as an end-to-end checkout test.
 
-For a USD 309.99 portrait, the current intended prices before tax, shipping, and other discounts are: full/no sharing 294.49; full/sharing 284.49; deposit/no sharing total 309.99 (124.00 now, 185.99 later); deposit/sharing total 299.99 (120.00 now, 179.99 later). These require store-level verification.
+Verify the live Storefront quote and native checkout against the table at the top of this file. Deposit due today stays 40% of the original price after the sharing discount. These amounts exclude tax, shipping, and unrelated discounts.
 
 For rollback, deactivate the sharing automatic discount in Shopify Discounts and remove/hide the frontend offer together. Revert the Git change via a new commit if the backend needs rollback. Do not remove the existing full-payment or deposit plans.
